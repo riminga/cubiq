@@ -55,6 +55,33 @@ export function clearCells(board: Board, cells: Set<number>): Board {
   return board.map((v, i) => (cells.has(i) ? EMPTY : v));
 }
 
+/**
+ * Ближайшая допустимая позиция к дробной (row, col) — чтобы фигура
+ * «прилипала» к свободному месту, даже если её отпустили неточно.
+ */
+export function nearestPlacement(
+  board: Board,
+  shape: Shape,
+  row: number,
+  col: number,
+  maxDistance = 1,
+): { row: number; col: number } | null {
+  let best: { row: number; col: number } | null = null;
+  let bestDistance = Infinity;
+  const r0 = Math.floor(row) - 1;
+  const c0 = Math.floor(col) - 1;
+  for (let r = r0; r <= r0 + 3; r++) {
+    for (let c = c0; c <= c0 + 3; c++) {
+      const distance = Math.hypot(r - row, c - col);
+      if (distance <= maxDistance && distance < bestDistance && canPlace(board, shape, r, c)) {
+        best = { row: r, col: c };
+        bestDistance = distance;
+      }
+    }
+  }
+  return best;
+}
+
 export function fitsAnywhere(board: Board, shape: Shape): boolean {
   for (let r = 0; r <= SIZE - shape.rows; r++) {
     for (let c = 0; c <= SIZE - shape.cols; c++) {

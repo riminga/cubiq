@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { canPlace, EMPTY, fullLines, index, SIZE, stamp } from '@/game/board';
+import { EMPTY, fullLines, index, nearestPlacement, SIZE, stamp } from '@/game/board';
 import { applyMove, newGame, TRAY_SIZE, type GameState } from '@/game/game';
 import { PALETTE } from '@/game/pieces';
 
@@ -39,8 +39,9 @@ export function GameScreen() {
   const boardSize = cell * SIZE + BOARD_PAD * 2;
   const slotWidth = boardSize / TRAY_SIZE;
   const trayCell = Math.floor(Math.min(cell * 0.55, (slotWidth - 12) / 5));
-  // На тач-экранах поднимаем фигуру над пальцем, чтобы её было видно.
-  const lift = Platform.OS === 'web' ? cell * 0.3 : cell * 1.6;
+  const slotHeight = trayCell * 5 + 16;
+  // На тач-экранах поднимаем фигуру над пальцем, чтобы её было видно. Мышь ничего не закрывает.
+  const lift = Platform.OS === 'web' ? 0 : cell * 1.2;
 
   const [game, setGame] = useState<GameState>(() => newGame(0));
   const [dragSlot, setDragSlot] = useState<number | null>(null);
@@ -48,22 +49,27 @@ export function GameScreen() {
   const [dragPos] = useState(() => new Animated.ValueXY());
   const [flash] = useState(() => new Animated.Value(0));
   const [toast] = useState(() => new Animated.Value(0));
+  const [liftAnim] = useState(() => new Animated.Value(0));
 
   const gameRef = useRef(game);
-  const metricsRef = useRef({ cell, lift });
+  const metricsRef = useRef({ cell, lift, trayCell, slotWidth, slotHeight });
   const hoverRef = useRef<Hover | null>(null);
   const boardRef = useRef<ComponentRef<typeof View>>(null);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const boardOrigin = useRef<Point>({ x: 0, y: 0 });
   const rootOrigin = useRef<Point>({ x: 0, y: 0 });
+  const slotRefs = useRef<(ComponentRef<typeof View> | null)[]>([]);
+  const slotOrigins = useRef<(Point | undefined)[]>([]);
+  // Точка, за которую взяли фигуру, в долях её размера (0..1).
+  const grabRef = useRef({ fx: 0.5, fy: 0.5 });
 
   useEffect(() => {
     gameRef.current = game;
   }, [game]);
 
   useEffect(() => {
-    metricsRef.current = { cell, lift };
-  }, [cell, lift]);
+    metricsRef.current = { cell, lift, trayCell, slotWidth, slotHeight };
+  }, [cell, lift, trayCell, slotWidth, slotHeight]);
 
   const lastMove = game.lastMove;
   useEffect(() => {
@@ -88,6 +94,28 @@ export function GameScreen() {
     rootRef.current?.measureInWindow((x, y) => {
       rootOrigin.current = { x, y };
     });
+    slotRefs.current.forEach((el, slot) =>
+      el?.measureInWindow((x, y) => {
+        slotOrigins.current[slot] = { x, y };
+      }),
+    );
+  };
+
+  /** Запоминает, за какое место фигуры в лотке взяли, чтобы она не прыгала под курсором. */
+  const grab = (slot: number, x: number, y: number) => {
+    const piece = gameRef.current.tray[slot];
+    const origin = slotOrigins.current[slot];
+    const m = metricsRef.current;
+    if (!piece || !origin) {
+      grabRef.current = { fx: 0.5, fy: 0.5 };
+      return;
+    }
+    const w = piece.shape.cols * m.trayCell;
+    const h = piece.shape.rows * m.trayCell;
+    const left = origin.x + (m.slotWidth - w) / 2;
+    const top = origin.y + (m.slotHeight - h) / 2;
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    grabRef.current = { fx: clamp((x - left) / w), fy: clamp((y - top) / h) };
   };
 
   const setHoverIfChanged = (next: Hover | null) => {
@@ -102,16 +130,17 @@ export function GameScreen() {
     const piece = gameRef.current.tray[slot];
     if (!piece) return;
     const { cell: size, lift: up } = metricsRef.current;
-    const left = x - (piece.shape.cols * size) / 2;
-    const top = y - piece.shape.rows * size - up;
-    dragPos.setValue({ x: left - rootOrigin.current.x, y: top - rootOrigin.current.y });
+    const { fx, fy } = grabRef.current;
+    const left = x - fx * piece.shape.cols * size;
+    const grabbedTop = y - fy * piece.shape.rows * size;
+    // Подъём над пальцем добавляется анимацией liftAnim, а для расчёта клетки берём итоговый.
+    const top = grabbedTop - up;
+    dragPos.setValue({ x: left - rootOrigin.current.x, y: grabbedTop - rootOrigin.current.y });
 
-    const col = Math.round((left - boardOrigin.current.x - BOARD_PAD) / size);
-    const row = Math.round((top - boardOrigin.current.y - BOARD_PAD) / size);
-    const overlaps = row > -piece.shape.rows && col > -piece.shape.cols && row < SIZE && col < SIZE;
-    setHoverIfChanged(
-      overlaps ? { row, col, valid: canPlace(gameRef.current.board, piece.shape, row, col) } : null,
-    );
+    const col = (left - boardOrigin.current.x - BOARD_PAD) / size;
+    const row = (top - boardOrigin.current.y - BOARD_PAD) / size;
+    const target = nearestPlacement(gameRef.current.board, piece.shape, row, col);
+    setHoverIfChanged(target ? { ...target, valid: true } : null);
   };
 
   const finish = (slot: number, commit: boolean) => {
@@ -135,7 +164,14 @@ export function GameScreen() {
     onMoveShouldSetResponder: () => canDrag(slot),
     onResponderTerminationRequest: () => false,
     onResponderGrant: (e: GestureResponderEvent) => {
+      grab(slot, e.nativeEvent.pageX, e.nativeEvent.pageY);
       measure();
+      liftAnim.setValue(0);
+      Animated.timing(liftAnim, {
+        toValue: -metricsRef.current.lift,
+        duration: 120,
+        useNativeDriver: false,
+      }).start();
       setDragSlot(slot);
       track(slot, e.nativeEvent.pageX, e.nativeEvent.pageY);
     },
@@ -247,7 +283,15 @@ export function GameScreen() {
             return (
               <View
                 key={piece?.id ?? `empty-${slot}`}
-                style={[styles.slot, { width: slotWidth, height: trayCell * 5 + 16 }]}
+                ref={(el) => {
+                  slotRefs.current[slot] = el;
+                }}
+                onLayout={() =>
+                  slotRefs.current[slot]?.measureInWindow((x, y) => {
+                    slotOrigins.current[slot] = { x, y };
+                  })
+                }
+                style={[styles.slot, { width: slotWidth, height: slotHeight }]}
                 {...dragHandlers(slot)}>
                 {piece && (
                   <View style={{ opacity: dragSlot === slot ? 0 : fits ? 1 : 0.35 }}>
@@ -263,7 +307,10 @@ export function GameScreen() {
       {dragPiece && (
         <Animated.View
           pointerEvents="none"
-          style={[styles.floating, { transform: dragPos.getTranslateTransform() }]}>
+          style={[
+            styles.floating,
+            { transform: [{ translateX: dragPos.x }, { translateY: Animated.add(dragPos.y, liftAnim) }] },
+          ]}>
           <PieceView
             shape={dragPiece.shape}
             cell={cell}
@@ -301,6 +348,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: COLORS.background,
+    // В вебе выделенный текст запускает нативный dragstart браузера,
+    // и React Native Web прерывает перетаскивание фигуры.
+    userSelect: 'none',
   },
   safe: {
     flex: 1,
