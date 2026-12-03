@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EMPTY, fullLines, index, nearestPlacement, SIZE, stamp } from '@/game/board';
 import { applyMove, newGame, TRAY_SIZE, type GameState } from '@/game/game';
 import { PALETTE } from '@/game/pieces';
+import { loadBestScore, saveBestScore } from '@/game/storage';
 
 import { Block, EmptyCell, PieceView } from './block';
 import { COLORS } from './colors';
@@ -66,6 +67,31 @@ export function GameScreen() {
   useEffect(() => {
     gameRef.current = game;
   }, [game]);
+
+  // Рекорд: загружаем при запуске, сохраняем при каждом улучшении.
+  const bestLoaded = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    loadBestScore().then((stored) => {
+      if (cancelled) return;
+      bestLoaded.current = true;
+      const current = gameRef.current.best;
+      if (current > stored) {
+        // Успели побить рекорд, пока он загружался.
+        saveBestScore(current);
+      } else if (stored > current) {
+        setGame((g) => (stored > g.best ? { ...g, best: stored } : g));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const best = game.best;
+  useEffect(() => {
+    if (bestLoaded.current && best > 0) saveBestScore(best);
+  }, [best]);
 
   useEffect(() => {
     metricsRef.current = { cell, lift, trayCell, slotWidth, slotHeight };
