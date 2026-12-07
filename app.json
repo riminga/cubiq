@@ -36,7 +36,9 @@
         }
       ],
       "expo-audio",
-      "expo-localization"
+      "expo-localization",
+      "expo-updates",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -52,6 +54,12 @@
       "eas": {
         "projectId": "915cd74a-5e20-4d68-aa7e-c5054e39acb6"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/915cd74a-5e20-4d68-aa7e-c5054e39acb6"
     }
   }
 }
