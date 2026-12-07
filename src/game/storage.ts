@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const BEST_SCORE_KEY = 'blockblast.bestScore';
+const BEST_SCORE_KEY = 'cubiq.bestScore';
 
 /** Рекорд с прошлых запусков; 0, если его нет или хранилище недоступно. */
 export async function loadBestScore(): Promise<number> {

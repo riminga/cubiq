@@ -1,4 +1,4 @@
-# BlockBlast
+# Cubiq
 
 Блочная головоломка на Expo (iOS, Android, Web).
 
@@ -23,5 +23,5 @@ npx expo lint
 ## Устройство
 
 - `src/game/` — логика без UI: фигуры и повороты (`pieces.ts`), поле (`board.ts`), ходы и очки (`game.ts`).
-- `src/components/game/` — экран игры, перетаскивание (`PanResponder`), отрисовка блоков.
+- `src/components/game/` — экран игры, перетаскивание (responder-события View), отрисовка блоков; вибрация — `src/game/haptics.ts`.
 - `src/app/` — маршруты Expo Router; единственный экран — игра.

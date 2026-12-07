@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EMPTY, fullLines, index, nearestPlacement, SIZE, stamp } from '@/game/board';
 import { applyMove, newGame, TRAY_SIZE, type GameState } from '@/game/game';
+import { moveFeedback, pickFeedback } from '@/game/haptics';
 import { PALETTE } from '@/game/pieces';
 import { loadBestScore, saveBestScore } from '@/game/storage';
 
@@ -176,6 +177,7 @@ export function GameScreen() {
       if (next) {
         gameRef.current = next;
         setGame(next);
+        moveFeedback(next);
       }
     }
     hoverRef.current = null;
@@ -191,6 +193,7 @@ export function GameScreen() {
     onResponderTerminationRequest: () => false,
     onResponderGrant: (e: GestureResponderEvent) => {
       grab(slot, e.nativeEvent.pageX, e.nativeEvent.pageY);
+      pickFeedback();
       measure();
       liftAnim.setValue(0);
       Animated.timing(liftAnim, {
