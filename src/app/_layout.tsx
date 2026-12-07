@@ -5,7 +5,9 @@ import { useEffect } from 'react';
 import { AppState, View } from 'react-native';
 
 import { initAudio, setAppActive, syncMusic } from '@/audio/sounds';
+import { NoticeHost } from '@/components/notice-toast';
 import { loadProfile, useProfile, useProfileLoaded } from '@/state/profile';
+import { ensureQuests } from '@/state/progress';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -19,6 +21,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (!loaded) return;
     SplashScreen.hideAsync().catch(() => {});
+    ensureQuests();
     initAudio().catch(() => {});
   }, [loaded]);
 
@@ -27,7 +30,11 @@ export default function RootLayout() {
   }, [musicOn]);
 
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => setAppActive(state === 'active'));
+    const sub = AppState.addEventListener('change', (state) => {
+      setAppActive(state === 'active');
+      // Приложение могло пролежать в фоне до следующего дня.
+      if (state === 'active') ensureQuests();
+    });
     return () => sub.remove();
   }, []);
 
@@ -43,6 +50,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: theme.background },
         }}
       />
+      <NoticeHost />
     </>
   );
 }

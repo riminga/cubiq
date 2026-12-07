@@ -40,7 +40,12 @@ export function Button({ label, onPress, variant = 'primary', style }: ButtonPro
         pressed && styles.pressed,
         style,
       ]}>
-      <Text style={[styles.buttonText, { color: primary ? theme.buttonText : theme.text }]}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={[styles.buttonText, { color: primary ? theme.buttonText : theme.text }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -81,6 +86,21 @@ export function ScreenHeader({ title, onBack, backLabel }: { title: string; onBa
       <IconButton icon="‹" label={backLabel} onPress={onBack} />
       <Text style={[styles.headerTitle, { color: theme.text }]}>{title}</Text>
       <View style={{ width: 44 }} />
+    </View>
+  );
+}
+
+/** Полоска прогресса 0..1. */
+export function ProgressBar({ value, color }: { value: number; color?: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.bar, { backgroundColor: theme.emptyCell }]}>
+      <View
+        style={[
+          styles.barFill,
+          { width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`, backgroundColor: color ?? theme.accent },
+        ]}
+      />
     </View>
   );
 }
@@ -165,6 +185,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 8,
+  },
+  bar: {
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    borderRadius: 3,
   },
   headerTitle: {
     fontSize: 22,

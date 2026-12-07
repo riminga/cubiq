@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { EMPTY_STATS, type AchievementId, type Stats } from '@/game/achievements';
 import type { SavedGame } from '@/game/game';
+import type { DailyQuests } from '@/game/quests';
 import type { Lang } from '@/i18n/strings';
 import type { ThemeId } from '@/theme/themes';
 
@@ -15,15 +16,54 @@ export interface Settings {
   language: 'auto' | Lang;
 }
 
+export interface RecordEntry {
+  score: number;
+  lines: number;
+  combo: number;
+  /** Когда сыграна партия (мс); 0 — перенесено из старой версии. */
+  at: number;
+}
+
+export interface DailyResult {
+  day: string;
+  score: number;
+  lines: number;
+}
+
+export interface Records {
+  /** Лучшие партии, по убыванию счёта. */
+  classic: RecordEntry[];
+  timed: RecordEntry[];
+  /** Ежедневные вызовы, новые сверху. */
+  daily: DailyResult[];
+}
+
+export interface DailyChallenge {
+  day: string;
+  /** Незаконченная попытка; null — ещё не начата или уже сыграна. */
+  game: SavedGame | null;
+  finished: boolean;
+  score: number;
+}
+
 export interface Profile {
   settings: Settings;
   stats: Stats;
   /** Время открытия каждого достижения. */
   achievements: Partial<Record<AchievementId, number>>;
   tutorialDone: boolean;
-  /** Незаконченная партия; null — продолжать нечего. */
+  /** Незаконченная классическая партия; null — продолжать нечего. */
   saved: SavedGame | null;
+  records: Records;
+  daily: DailyChallenge | null;
+  quests: DailyQuests | null;
+  questsCompleted: number;
+  /** Подсказки, заработанные в заданиях (сверх бесплатных в каждой партии). */
+  hints: number;
+  puzzles: { solved: number[] };
 }
+
+export const RECORDS_LIMIT = 10;
 
 const KEY = 'cubiq.profile.v1';
 /** Ключ из первых версий, где хранился только рекорд. */
@@ -35,6 +75,12 @@ const DEFAULT_PROFILE: Profile = {
   achievements: {},
   tutorialDone: false,
   saved: null,
+  records: { classic: [], timed: [], daily: [] },
+  daily: null,
+  quests: null,
+  questsCompleted: 0,
+  hints: 0,
+  puzzles: { solved: [] },
 };
 
 let profile: Profile = DEFAULT_PROFILE;
@@ -96,7 +142,7 @@ export function updateSettings(patch: Partial<Settings>) {
   updateProfile((p) => ({ ...p, settings: { ...p.settings, ...patch } }));
 }
 
-/** Сбрасывает рекорд, статистику, достижения и партию; настройки остаются. */
+/** Сбрасывает рекорды, статистику, достижения, задания и партии; настройки остаются. */
 export function resetProgress() {
   updateProfile((p) => ({ ...DEFAULT_PROFILE, settings: p.settings, tutorialDone: p.tutorialDone }));
 }
@@ -118,7 +164,16 @@ export function loadProfile(): Promise<void> {
         settings: { ...DEFAULT_PROFILE.settings, ...stored.settings },
         stats: { ...stats, bestScore: Math.max(stats.bestScore, profile.stats.bestScore) },
         achievements: { ...stored.achievements, ...profile.achievements },
+        records: { ...DEFAULT_PROFILE.records, ...stored.records },
+        puzzles: { ...DEFAULT_PROFILE.puzzles, ...stored.puzzles },
       };
+      // До таблицы рекордов хранился только лучший счёт классики — переносим его в таблицу.
+      if (profile.records.classic.length === 0 && profile.stats.bestScore > 0) {
+        profile.records = {
+          ...profile.records,
+          classic: [{ score: profile.stats.bestScore, lines: 0, combo: 0, at: 0 }],
+        };
+      }
     } catch {
       // Повреждённые данные — начинаем с чистого профиля.
     }

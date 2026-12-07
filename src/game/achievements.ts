@@ -60,7 +60,7 @@ const score = (id: AchievementId, goal: number, icon: string): Achievement => ({
   id,
   icon,
   progress: ({ stats }) => ratio(stats.bestScore, goal),
-  done: ({ stats, game }) => Math.max(stats.bestScore, game.score) >= goal,
+  done: ({ stats, game }) => Math.max(stats.bestScore, game.mode === 'puzzle' ? 0 : game.score) >= goal,
 });
 
 const linesAtOnce = (id: AchievementId, goal: number, icon: string): Achievement => ({
@@ -99,7 +99,9 @@ export const ACHIEVEMENTS: Achievement[] = [
     id: 'clear_board',
     icon: '✨',
     progress: () => 0,
-    done: ({ game }) => (game.lastMove?.lines ?? 0) > 0 && game.board.every((v) => v === EMPTY),
+    // В головоломках поле очищается всегда — там не считается.
+    done: ({ game }) =>
+      game.mode !== 'puzzle' && (game.lastMove?.lines ?? 0) > 0 && game.board.every((v) => v === EMPTY),
   },
   {
     id: 'games_10',
@@ -137,7 +139,7 @@ export function statsAfterMove(stats: Stats, game: GameState): Stats {
   const move = game.lastMove;
   return {
     ...stats,
-    bestScore: Math.max(stats.bestScore, game.score),
+    bestScore: game.mode === 'puzzle' ? stats.bestScore : Math.max(stats.bestScore, game.score),
     piecesPlaced: stats.piecesPlaced + (move ? 1 : 0),
     linesCleared: stats.linesCleared + (move?.lines ?? 0),
     bestCombo: Math.max(stats.bestCombo, move?.combo ?? 0),
