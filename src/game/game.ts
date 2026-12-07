@@ -1,5 +1,6 @@
 import {
   canPlace,
+  index,
   clearCells,
   emptyBoard,
   fitsAnywhere,
@@ -24,6 +25,10 @@ export interface MoveResult {
   combo: number;
   /** Клетки, очищенные этим ходом. */
   cleared: number[];
+  /** Цвет каждой очищенной клетки (параллельно cleared) — для эффекта разлёта. */
+  clearedColors: number[];
+  /** Клетки, куда встала фигура (включая потом очищенные). */
+  placed: number[];
 }
 
 export interface GameState {
@@ -35,6 +40,24 @@ export interface GameState {
   combo: number;
   over: boolean;
   lastMove: MoveResult | null;
+}
+
+/** То, что сохраняем между запусками: партия без рекорда и эффектов последнего хода. */
+export type SavedGame = Omit<GameState, 'best' | 'lastMove'>;
+
+export function saveGame(state: GameState): SavedGame {
+  const { board, tray, score, combo, over } = state;
+  return { board, tray, score, combo, over };
+}
+
+/** Восстанавливает сохранённую партию; null — если данные повреждены. */
+export function restoreGame(saved: SavedGame, best: number): GameState | null {
+  if (!Array.isArray(saved?.board) || saved.board.length !== emptyBoard().length) return null;
+  if (!Array.isArray(saved.tray) || saved.tray.length !== TRAY_SIZE) return null;
+  for (const p of saved.tray) {
+    if (p !== null && typeof p.id === 'number') nextId = Math.max(nextId, p.id + 1);
+  }
+  return { ...saved, best: Math.max(best, saved.score), lastMove: null };
 }
 
 let nextId = 1;
@@ -69,9 +92,11 @@ export function applyMove(state: GameState, slot: number, row: number, col: numb
   const piece = state.tray[slot];
   if (!piece || state.over || !canPlace(state.board, piece.shape, row, col)) return null;
 
-  const placed = stamp(state.board, piece.shape, row, col, piece.color);
-  const { cells, lines } = fullLines(placed);
-  const board = clearCells(placed, cells);
+  const stamped = stamp(state.board, piece.shape, row, col, piece.color);
+  const { cells, lines } = fullLines(stamped);
+  const board = clearCells(stamped, cells);
+  const cleared = [...cells];
+  const placed = piece.shape.cells.map(([r, c]) => index(row + r, col + c));
 
   const combo = lines > 0 ? state.combo + 1 : 0;
   const points = scoreMove(piece.shape.cells.length, lines, combo);
@@ -89,6 +114,14 @@ export function applyMove(state: GameState, slot: number, row: number, col: numb
     best: Math.max(state.best, score),
     combo,
     over,
-    lastMove: { id: nextId++, points, lines, combo, cleared: [...cells] },
+    lastMove: {
+      id: nextId++,
+      points,
+      lines,
+      combo,
+      cleared,
+      clearedColors: cleared.map((i) => stamped[i]),
+      placed,
+    },
   };
 }

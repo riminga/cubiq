@@ -1,11 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 
+import { getProfile } from '@/state/profile';
+
 import type { GameState } from './game';
+
+const enabled = () => Platform.OS !== 'web' && getProfile().settings.haptics;
 
 /** Вибрация после хода: лёгкая — фигура встала, средняя/сильная — очищены линии, «ошибка» — конец игры. */
 export function moveFeedback(next: GameState): void {
-  if (Platform.OS === 'web') return;
+  if (!enabled()) return;
   const lines = next.lastMove?.lines ?? 0;
   const run = next.over
     ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
@@ -21,6 +25,12 @@ export function moveFeedback(next: GameState): void {
 
 /** Короткий щелчок, когда фигуру взяли из лотка. */
 export function pickFeedback(): void {
-  if (Platform.OS === 'web') return;
+  if (!enabled()) return;
   Haptics.selectionAsync().catch(() => {});
+}
+
+/** Открыто достижение. */
+export function successFeedback(): void {
+  if (!enabled()) return;
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 }

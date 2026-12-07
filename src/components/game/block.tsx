@@ -2,8 +2,6 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Shape } from '@/game/pieces';
 
-import { COLORS } from './colors';
-
 interface BlockProps {
   size: number;
   color: string;
@@ -23,10 +21,10 @@ export function Block({ size, color, opacity = 1 }: BlockProps) {
   );
 }
 
-export function EmptyCell({ size }: { size: number }) {
+export function EmptyCell({ size, color }: { size: number; color: string }) {
   return (
     <View style={{ width: size, height: size, padding: Math.max(1, size * 0.04) }}>
-      <View style={[styles.empty, { borderRadius: Math.max(3, size * 0.2) }]} />
+      <View style={[styles.empty, { backgroundColor: color, borderRadius: Math.max(3, size * 0.2) }]} />
     </View>
   );
 }
@@ -73,6 +71,5 @@ const styles = StyleSheet.create({
   },
   empty: {
     flex: 1,
-    backgroundColor: COLORS.emptyCell,
   },
 });
