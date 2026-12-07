@@ -108,7 +108,7 @@ const ru = {
   'mode.daily': 'Ежедневный вызов',
   'mode.daily.text': 'Одинаковые фигуры у всех, одна попытка в день',
   'mode.puzzle': 'Головоломки',
-  'mode.puzzle.text': 'Очисти поле заданными фигурами',
+  'mode.puzzle.text': 'Очисти поле тремя фигурами',
 
   modeUnlocked: 'Новый режим!',
   themeUnlocked: 'Новая тема!',
@@ -276,7 +276,7 @@ const en: Record<StringKey, Entry> = {
   'mode.daily': 'Daily challenge',
   'mode.daily.text': 'Same pieces for everyone, one try a day',
   'mode.puzzle': 'Puzzles',
-  'mode.puzzle.text': 'Clear the board with the given pieces',
+  'mode.puzzle.text': 'Clear the board with three pieces',
 
   modeUnlocked: 'New mode!',
   themeUnlocked: 'New theme!',
