@@ -8,7 +8,6 @@
     "scheme": "cubiq",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.cubiqgame.app",
       "supportsTablet": true
     },
@@ -33,7 +32,7 @@
         {
           "backgroundColor": "#10131C",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 200
         }
       ]
     ],
