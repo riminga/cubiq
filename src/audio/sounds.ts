@@ -1,4 +1,5 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { Platform } from 'react-native';
 
 import { getProfile } from '@/state/profile';
 
@@ -30,20 +31,42 @@ let players: Partial<Record<SoundName, AudioPlayer>> | null = null;
 let music: AudioPlayer | null = null;
 let appActive = true;
 
-/** Создаёт плееры один раз. Звук не критичен — любые ошибки глотаем. */
-export function initAudio() {
+/**
+ * Создаёт плееры один раз. Звук не критичен — любые ошибки глотаем.
+ *
+ * На Android expo-audio молча не играет ничего, пока телефон в режиме вибрации/без звука,
+ * если playsInSilentMode выключен, — а громкостью медиа там управляет отдельный ползунок.
+ * На iOS оставляем уважение к переключателю «без звука», как принято в играх.
+ */
+export async function initAudio() {
   if (players) return;
   players = {};
   try {
-    setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
+    await setAudioModeAsync({
+      playsInSilentMode: Platform.OS === 'android',
+      interruptionMode: 'mixWithOthers',
+    });
+  } catch {
+    // ignore
+  }
+  try {
     for (const name of Object.keys(SOURCES) as SoundName[]) {
       const player = createAudioPlayer(SOURCES[name]);
       player.volume = VOLUME[name];
       players[name] = player;
     }
-    music = createAudioPlayer(require('@/assets/sounds/music.wav'));
-    music.loop = true;
-    music.volume = MUSIC_VOLUME;
+    const track = createAudioPlayer(require('@/assets/sounds/music.wav'));
+    track.loop = true;
+    track.volume = MUSIC_VOLUME;
+    // Команда play до загрузки файла может потеряться — повторяем, когда трек готов.
+    let loaded = false;
+    track.addListener('playbackStatusUpdate', (status) => {
+      if (status.isLoaded && !loaded) {
+        loaded = true;
+        syncMusic();
+      }
+    });
+    music = track;
   } catch {
     // Нет аудио на платформе — играем без звука.
   }

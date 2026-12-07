@@ -19,7 +19,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (!loaded) return;
     SplashScreen.hideAsync().catch(() => {});
-    initAudio();
+    initAudio().catch(() => {});
   }, [loaded]);
 
   useEffect(() => {
